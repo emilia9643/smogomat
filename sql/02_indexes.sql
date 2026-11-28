@@ -6,6 +6,9 @@ CREATE INDEX idx_lockers_location_geom
 CREATE INDEX idx_snapshots_locker_measured
     ON measurement_snapshots (locker_id, measured_at DESC);
 
+CREATE INDEX idx_snapshots_measured_at
+    ON measurement_snapshots (measured_at DESC);
+
 CREATE INDEX idx_cities_voivodeship_id
     ON cities (voivodeship_id);
 
@@ -18,9 +21,6 @@ CREATE INDEX idx_lockers_city_id
 CREATE INDEX idx_lockers_has_sensor
     ON lockers (has_sensor)
     WHERE has_sensor = TRUE;
-
-CREATE INDEX idx_lockers_operator_code
-    ON lockers (operator_id, locker_code);
 
 CREATE INDEX idx_opening_hours_locker_id
     ON locker_opening_hours (locker_id);

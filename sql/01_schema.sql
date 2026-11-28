@@ -131,6 +131,7 @@ INSERT INTO air_quality_levels (code, label_pl, color_hex) VALUES
 INSERT INTO sensor_types (code, name, unit, norm_limit_daily) VALUES
     ('PM10', 'Pyły zawieszone PM10', 'µg/m³', 50),
     ('PM25', 'Pyły zawieszone PM2.5', 'µg/m³', 25),
+    ('PM4', 'Pyły zawieszone PM4', 'µg/m³', NULL),
     ('PM1', 'Pyły zawieszone PM1', 'µg/m³', NULL),
     ('TEMPERATURE', 'Temperatura', '°C', NULL),
     ('HUMIDITY', 'Wilgotność', '%', NULL),

@@ -33,36 +33,55 @@ LEFT JOIN latest_snapshots ls ON ls.locker_id = l.id
 LEFT JOIN air_quality_levels aql ON aql.id = ls.overall_quality_id;
 
 CREATE OR REPLACE VIEW v_city_air_stats AS
-WITH recent_values AS (
+WITH recent_snapshots AS (
     SELECT
+        s.id AS snapshot_id,
         s.locker_id,
-        s.overall_quality_id,
-        aql.code AS quality_code,
-        mv.value,
-        mv.norm_percentage,
-        st.code AS sensor_code
+        l.city_id,
+        aql.code AS quality_code
     FROM measurement_snapshots s
-    JOIN measurement_values mv ON mv.snapshot_id = s.id
-    JOIN locker_sensors ls ON ls.id = mv.locker_sensor_id
-    JOIN sensor_types st ON st.id = ls.sensor_type_id
+    JOIN lockers l ON l.id = s.locker_id
     LEFT JOIN air_quality_levels aql ON aql.id = s.overall_quality_id
     WHERE s.measured_at >= NOW() - INTERVAL '24 hours'
+),
+city_snapshot_stats AS (
+    SELECT
+        rs.city_id,
+        COUNT(DISTINCT rs.locker_id) AS lockers_with_measurements,
+        COUNT(*) AS measurement_count,
+        MODE() WITHIN GROUP (ORDER BY rs.quality_code)
+            FILTER (WHERE rs.quality_code IS NOT NULL) AS dominant_quality_code
+    FROM recent_snapshots rs
+    GROUP BY rs.city_id
+),
+city_value_stats AS (
+    SELECT
+        rs.city_id,
+        ROUND(AVG(mv.value) FILTER (WHERE st.code = 'PM10'), 2) AS avg_pm10,
+        ROUND(AVG(mv.value) FILTER (WHERE st.code = 'PM25'), 2) AS avg_pm25,
+        ROUND(AVG(mv.norm_percentage) FILTER (WHERE st.code = 'PM10'), 2) AS avg_norm_pm10,
+        ROUND(AVG(mv.norm_percentage) FILTER (WHERE st.code = 'PM25'), 2) AS avg_norm_pm25
+    FROM recent_snapshots rs
+    JOIN measurement_values mv ON mv.snapshot_id = rs.snapshot_id
+    JOIN locker_sensors ls ON ls.id = mv.locker_sensor_id
+    JOIN sensor_types st ON st.id = ls.sensor_type_id
+    GROUP BY rs.city_id
 )
 SELECT
     ci.id AS city_id,
     ci.name AS city_name,
     v.id AS voivodeship_id,
     v.name AS voivodeship_name,
-    COUNT(DISTINCT rv.locker_id) AS lockers_with_measurements,
-    COUNT(*) AS measurement_count,
-    ROUND(AVG(rv.value) FILTER (WHERE rv.sensor_code = 'PM10'), 2) AS avg_pm10,
-    ROUND(AVG(rv.value) FILTER (WHERE rv.sensor_code = 'PM25'), 2) AS avg_pm25,
-    ROUND(AVG(rv.norm_percentage), 2) AS avg_norm_percentage,
-    MODE() WITHIN GROUP (ORDER BY rv.quality_code) AS dominant_quality_code
-FROM recent_values rv
-JOIN lockers l ON l.id = rv.locker_id
-JOIN cities ci ON ci.id = l.city_id
+    css.lockers_with_measurements,
+    css.measurement_count,
+    cvs.avg_pm10,
+    cvs.avg_pm25,
+    cvs.avg_norm_pm10,
+    cvs.avg_norm_pm25,
+    css.dominant_quality_code
+FROM city_snapshot_stats css
+JOIN cities ci ON ci.id = css.city_id
 JOIN voivodeships v ON v.id = ci.voivodeship_id
-GROUP BY ci.id, ci.name, v.id, v.name;
+LEFT JOIN city_value_stats cvs ON cvs.city_id = css.city_id;
 
 COMMIT;
